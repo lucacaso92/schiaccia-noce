@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Schiaccia-Noce</title>
+<meta name="claude:search" content="Schiaccia-Noce è un gioco arcade di pallavolo nel bosco tra due scoiattoli, con una noce come palla. Si gioca contro il computer con tocco o tastiera, saltando e schiacciando. Grafica in stile matita e acquerello.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f3efe2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:"Patrick Hand";src:url(patrick-hand.woff2) format("woff2");font-display:swap}
+:root{--carta:#f3efe2;--inchiostro:#4b4038;--foglia:#7f9a6a;--noce:#b9814f;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--carta:#2b2a25;--inchiostro:#eee6d6;color-scheme:dark}}
+:root[data-theme=dark]{--carta:#2b2a25;--inchiostro:#eee6d6;color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--carta);color:var(--inchiostro);font-family:'Patrick Hand','Comic Sans MS',cursive;touch-action:none;user-select:none;-webkit-user-select:none}
+body{display:flex;align-items:center;justify-content:center}
+canvas{display:block}
+button{font:inherit;color:var(--inchiostro);background:var(--carta);border:2px solid var(--inchiostro);border-radius:45% 55% 50% 50%/55% 45% 55% 45%;cursor:pointer}
+#salto{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:92px;height:92px;font-size:22px;opacity:.85;touch-action:none}
+#salto.pronto{background:#ffd45c;color:#4b2e12;opacity:1;box-shadow:0 0 14px 8px #ffc83d;transform:scale(1.12)}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;background:color-mix(in srgb,var(--carta) 90%,transparent);z-index:2}
+#menu h1{font-size:clamp(36px,9vmin,68px);margin:0;font-weight:400}
+#menu p{margin:6px 0 14px;font-size:18px;max-width:34em}
+#menu button{font-size:22px;padding:8px 22px;margin:4px}
+#salto,#joy{z-index:5}
+#joy{position:fixed;left:calc(22px + env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:132px;height:132px;border-radius:50%;border:2px dashed var(--inchiostro);background:color-mix(in srgb,var(--carta) 70%,transparent);touch-action:none;opacity:.9}
+#joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:var(--noce);border:2px solid var(--inchiostro);pointer-events:none}
+#ingr{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:10px;width:46px;height:46px;font-size:24px;z-index:6}
+#tar{display:none;position:fixed;top:0;right:0;bottom:0;width:min(52%,440px);box-sizing:border-box;padding:10px 12px 140px;overflow:auto;background:color-mix(in srgb,var(--carta) 92%,transparent);z-index:4;border-left:2px solid var(--inchiostro);font-size:18px;touch-action:pan-y}
+#tar .r{display:flex;align-items:center;gap:6px;margin:5px 0}
+#tar .r span{flex:1}
+#tar .r b{min-width:54px;text-align:center;font-weight:400}
+#tar button{min-width:40px;height:36px;font-size:20px;padding:0 8px}
+#tar textarea{width:100%;height:60px;font-size:12px;background:var(--carta);color:var(--inchiostro)}
+#ruota{display:none;position:fixed;top:12%;width:100%;text-align:center;font-size:20px}
+@media(orientation:portrait){#ruota{display:block}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Campo di gioco"></canvas>
+<div id="ruota">Ruota il telefono per un campo più grande</div>
+<button id="salto">Salta</button>
+<div id="joy"><i></i></div>
+<button id="ingr" aria-label="Taratura fisica">⚙</button>
+<div id="tar"></div>
+<div id="menu">
+<h1 id="titolo">Schiaccia-Noce</h1>
+<p id="testo">Sei lo scoiattolo rosso, a sinistra. Muovi con il joystick a sinistra (o le frecce). Salta con il tasto o con la barra spaziatrice; quando si illumina, premi ancora per schiacciare e intanto spingi il joystick in alto o in basso per dirigere la noce. Con ⚙ tari la fisica. Si vince a 11.</p>
+<div><button data-l="0">Facile</button><button data-l="1">Media</button><button data-l="2">Difficile</button></div>
+</div>
+<script>
+const W=960,H=540,TERRA=470,RETE=320,R=24,TAU=Math.PI*2;
+const F0={G:.27,GS:.6,salto:13,vel:6.6,cpu:1,vmax:14,testaX:9,testaY:8.5,smash:13.5,aiuto:.5,fin:4.8,reach:95,rete:1.85,muro:.95};
+const F={...F0};
+try{Object.assign(F,JSON.parse(localStorage.getItem('sn_fisica')||'{}'));}catch(e){}
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),salto=document.getElementById('salto'),menu=document.getElementById('menu');
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let scala=1;
+function misura(){
+  const s=Math.min(innerWidth/W,document.body.clientHeight/H),d=Math.min(devicePixelRatio||1,2);
+  cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=W*s*d;cv.height=H*s*d;scala=s*d;
+}
+addEventListener('resize',misura);misura();
+
+/* ---------- matita e acquerello ---------- */
+function ovale(g,x,y,rx,ry,col,rot=0){
+  g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,rot,0,TAU);g.fill();
+  g.strokeStyle='rgba(75,55,45,.65)';g.lineWidth=1.3;g.stroke();
+  g.strokeStyle='rgba(75,55,45,.3)';g.beginPath();g.ellipse(x+1,y-.8,rx*1.03,ry*.97,rot+.04,.4,5.6);g.stroke();
+}
+function linea(g,p,col,w=1.3){
+  g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(p[0],p[1]);
+  if(p.length==4)g.lineTo(p[2],p[3]);else g.quadraticCurveTo(p[2],p[3],p[4],p[5]);
+  g.stroke();
+}
+function tratteggio(g,x,y,rx,ry,n,col,len){
+  for(let i=0;i<n;i++){const a=rnd(0,TAU),q=Math.sqrt(Math.random()),px=x+Math.cos(a)*rx*q,py=y+Math.sin(a)*ry*q;
+    linea(g,[px,py,px+len*.6,py-len],col,1);}
+}
+function foglio(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')];}
+
+const [sfondo,b]=foglio(W,H);
+(function(){
+  let cielo=b.createLinearGradient(0,0,0,H);
+  cielo.addColorStop(0,'#cfe0e4');cielo.addColorStop(.6,'#f4eedc');cielo.addColorStop(1,'#e9e3c8');
+  b.fillStyle=cielo;b.fillRect(0,0,W,H);
+  tratteggio(b,480,150,520,170,500,'rgba(120,150,170,.16)',16);
+  ovale(b,790,85,34,34,'rgba(250,215,130,.6)');
+  [[180,430,380,150,'#c7d6bd'],[720,450,420,170,'#bccfb2'],[450,480,400,100,'#b4c79f']].forEach(h=>{
+    ovale(b,h[0],h[1],h[2],h[3],h[4]);tratteggio(b,h[0],h[1]-h[3]*.4,h[2]*.8,h[3]*.5,160,'rgba(90,120,80,.22)',11);});
+  [[50,1.25],[150,.7],[300,.5],[670,.55],[820,.75],[925,1.3]].forEach(([x,s])=>{
+    b.fillStyle='rgba(150,115,85,.6)';b.fillRect(x-11*s,TERRA-190*s,22*s,190*s);
+    for(let i=-2;i<3;i++)linea(b,[x+i*4*s,TERRA,x+i*5*s,TERRA-190*s],'rgba(85,60,45,.4)');
+    [[0,-250,72],[-48,-205,52],[50,-210,56],[5,-190,55]].forEach(f=>{
+      ovale(b,x+f[0]*s,TERRA+f[1]*s,f[2]*s,f[2]*s*.85,'rgba(142,172,118,.55)');
+      tratteggio(b,x+f[0]*s,TERRA+f[1]*s,f[2]*s*.9,f[2]*s*.7,45,'rgba(75,110,65,.35)',9*s);});
+  });
+  b.fillStyle='#d9c79c';b.fillRect(0,TERRA-6,W,H);
+  tratteggio(b,480,505,540,38,600,'rgba(130,100,60,.3)',7);
+  for(let x=0;x<W;x+=7)linea(b,[x,TERRA,x+rnd(-5,5),TERRA-4,x+rnd(-7,7),TERRA-rnd(7,17)],'#819c62',1.5);
+  for(let i=0;i<22;i++){const x=rnd(0,W),y=rnd(485,532),c=['#e9a9a9','#f4f0e6','#b7a9d4','#f0cf6a'][i%4];
+    for(let k=0;k<5;k++)ovale(b,x+Math.cos(k*1.26)*4,y+Math.sin(k*1.26)*4,3,3,c);ovale(b,x,y,2,2,'#e0a93f');}
+  [[222,484],[745,490],[905,505]].forEach(([x,y])=>{ovale(b,x,y+9,5,11,'#efe4cc');ovale(b,x,y,15,9,'#c9705a');ovale(b,x-5,y-2,3,2,'#f6efe0');ovale(b,x+6,y+1,2,2,'#f6efe0');});
+  // rete
+  for(let y=RETE+6;y<TERRA-25;y+=16)linea(b,[466,y,480,y+7,494,y],'rgba(100,80,60,.7)');
+  for(let x=466;x<=494;x+=9)linea(b,[x,RETE,x,TERRA-25],'rgba(100,80,60,.55)');
+  b.fillStyle='#9d7652';b.fillRect(475,RETE,10,TERRA-RETE);
+  linea(b,[475,RETE,474,400,475,TERRA],'#5a4232',2);linea(b,[485,RETE,486,390,485,TERRA],'#5a4232',2);
+  ovale(b,480,RETE,8,7,'#c39a70');
+  tratteggio(b,480,270,480,270,2200,'rgba(110,90,70,.09)',3);
+})();
+
+const [noce,n]=foglio(64,64);
+(function(){
+  const gr=n.createRadialGradient(24,22,3,32,32,28);
+  gr.addColorStop(0,'#efcf9c');gr.addColorStop(.7,'#bd8753');gr.addColorStop(1,'#8d5f39');
+  ovale(n,32,32,R,R-1,gr);
+  linea(n,[32,7,40,32,32,56],'#633f26',2.5);linea(n,[29,8,37,32,29,55],'rgba(255,230,190,.7)');
+  [[14,20,25,22,20,32],[20,32,12,38,19,47],[20,32,30,38,25,48],[50,19,40,24,46,33],[46,33,54,40,44,48],[46,33,38,38,41,46]].forEach(p=>linea(n,p,'#714a2d',1.6));
+  tratteggio(n,36,40,17,13,45,'rgba(90,55,30,.3)',5);
+})();
+
+/* ---------- scoiattoli ---------- */
+/* sprite vettoriali: ogni posa è disegnata una volta e poi riusata */
+function forma(g,d,col,bordo=true){
+  const p=new Path2D(d);g.fillStyle=col;g.fill(p);
+  if(!bordo)return;
+  g.strokeStyle='#5a3a2a';g.lineWidth=1.8;g.lineJoin='round';g.stroke(p);
+  g.save();g.translate(1.3,-1);g.globalAlpha=.28;g.stroke(p);g.restore();
+}
+const POSE={
+  fermo:{a:[-10,0,0],b:[8,0,0],bd:.8,bv:.55},
+  salto:{a:[-14,-6,.8],b:[12,-10,.5],bd:-1.9,bv:-1.1,coda:.18},
+  caduta:{a:[-10,-2,.2],b:[10,0,-.2],bd:-2.6,bv:-.4,coda:-.1},
+  colpo0:{a:[-18,-10,.9],b:[2,-14,.6],bd:.3,bv:-2,coda:.14},
+  colpo1:{a:[-18,-10,.9],b:[4,-14,.6],bd:.9,bv:-.6,coda:.08},
+  colpo2:{a:[-16,-8,.7],b:[6,-12,.4],bd:1.6,bv:.8},
+  esulta:{a:[-12,0,0],b:[10,0,0],bd:-2.2,bv:-1.2,coda:.12,f:'felice'},
+  triste:{a:[-8,0,0],b:[6,0,0],bd:1.4,bv:1.3,coda:-.22,f:'triste'},
+  ammicca:{a:[-10,0,0],b:[8,0,0],bd:.8,bv:.55,f:'chiusi'}
+};
+for(let i=0;i<6;i++){
+  const s=Math.sin(i/6*TAU),k=Math.cos(i/6*TAU);
+  POSE['corsa'+i]={a:[-10-s*14,-Math.max(0,-k)*11,s*.3],b:[8+s*14,-Math.max(0,k)*11,-s*.3],bd:.6+s*.8,bv:.6-s*.8,coda:k*.09,su:-Math.abs(k)*3};
+}
+function creaSprite(s,nome){
+  const [img,g]=foglio(380,360),P=POSE[nome],c=s.col,f=P.f;
+  g.scale(2,2);g.translate(110,170+(P.su||0));
+  const pelo=g.createRadialGradient(12,-98,6,-8,-60,100);pelo.addColorStop(0,c[0]);pelo.addColorStop(.55,c[0]);pelo.addColorStop(1,c[2]);
+  const zampa=([x,y,r],col)=>{g.save();g.translate(x,y);g.rotate(r);ovale(g,-1,-13,11,13,col);
+    forma(g,'M-11,-6C-10,-15 8,-13 15,-8C23,-3 20,3 11,3L-7,3C-14,3 -13,-2 -11,-6Z',col);
+    linea(g,[11,-1,13,3],'#5a3a2a');linea(g,[16,-3,19,1],'#5a3a2a');g.restore();};
+  const braccio=(x,r,col)=>{g.save();g.translate(x,-47);g.rotate(r);
+    forma(g,'M-4,-8C8,-11 22,-7 31,-5C41,-5 42,8 30,7C18,8 6,10 -4,7C-10,4 -10,-5 -4,-8Z',col);
+    linea(g,[35,-1,40,0],'#5a3a2a');linea(g,[34,3,39,4],'#5a3a2a');g.restore();};
+  g.save();g.translate(-16,-28);g.rotate(P.coda||0);g.translate(16,28);
+  forma(g,'M-14,-18C-34,-2 -62,-10 -72,-32L-84,-40L-76,-50Q-84,-66 -74,-80L-86,-94L-74,-100Q-80,-124 -60,-134L-60,-144L-48,-139Q-22,-150 -12,-128Q-2,-110 -16,-102Q-18,-116 -32,-108C-48,-92 -18,-72 -16,-44Z',pelo);
+  g.strokeStyle=c[1];g.globalAlpha=.55;g.lineWidth=13;g.lineCap='round';g.stroke(new Path2D('M-30,-24C-64,-32 -64,-58 -57,-78C-50,-98 -66,-114 -48,-128Q-32,-138 -23,-124'));g.globalAlpha=1;
+  tratteggio(g,-50,-70,22,52,70,c[2],8);g.restore();
+  braccio(-8,P.bd,c[2]);zampa(P.a,c[2]);
+  forma(g,'M-4,-66C-26,-62 -34,-30 -25,-13C-17,0 14,0 22,-13C33,-32 24,-62 8,-66Z',pelo);
+  forma(g,'M8,-58C-4,-50 -8,-20 3,-9C17,-5 26,-24 24,-38C22,-52 16,-58 8,-58Z',c[1],false);
+  zampa(P.b,c[0]);
+  forma(g,'M-12,-100C-20,-116 -18,-132 -13,-140C-3,-132 3,-116 1,-105Z',c[2]);
+  forma(g,'M-22,-82C-22,-106 -2,-112 12,-108C28,-105 35,-93 38,-87C51,-83 52,-68 39,-61C30,-50 4,-47 -10,-55C-14,-56 -18,-60 -25,-59L-19,-67C-21,-71 -22,-76 -22,-82Z',pelo);
+  forma(g,'M8,-105C6,-124 14,-140 24,-146C32,-132 32,-116 26,-102Z',pelo);
+  forma(g,'M14,-108C13,-120 17,-130 22,-135C27,-126 27,-116 23,-106Z','#e8b4a4',false);
+  forma(g,'M-20,-95C-4,-106 18,-106 32,-97L29,-89C16,-96 -4,-96 -21,-86Z',s.verso>0?'#4f86b8':'#6f9a55');
+  forma(g,'M-20,-93L-38,-99L-32,-90L-41,-81L-19,-86Z',s.verso>0?'#4f86b8':'#6f9a55');
+  forma(g,'M17,-67C23,-79 40,-79 48,-73C47,-60 28,-56 19,-60Z',c[1],false);
+  if(f=='felice')linea(g,[13,-79,20,-92,27,-79],'#3b2a24',3);
+  else if(f=='chiusi')linea(g,[13,-82,20,-77,27,-82],'#3b2a24',2.5);
+  else{ovale(g,20,-82,6.5,8.5,'#2f211c');ovale(g,22.5,-85.5,2.6,3,'#fff');ovale(g,18,-78,1.3,1.3,'#fff');}
+  if(f=='triste')linea(g,[11,-90,27,-96],'#5a3a2a',2.5);
+  ovale(g,47,-74,4.5,3.5,'#6b4038');
+  if(f=='felice')forma(g,'M29,-68Q37,-50 45,-69Q37,-64 29,-68Z','#8c3f3a');
+  else linea(g,f=='triste'?[30,-61,36,-69,43,-65]:[42,-69,37,-61,29,-66],'#5a3a2a',1.6);
+  g.fillStyle='rgba(228,115,110,.45)';g.beginPath();g.ellipse(13,-68,7,5,0,0,TAU);g.fill();
+  [[40,-69,56,-73],[39,-66,56,-63]].forEach(p=>linea(g,p,'rgba(75,55,45,.55)',1));
+  braccio(6,P.bv,c[0]);
+  return img;
+}
+function scoiattolo(s){
+  const punto=pausa>0&&palla.y>=TERRA-R-1;
+  const n=s.y<TERRA?(s.colpo>0?'colpo'+(s.colpo>9?0:s.colpo>4?1:2):s.vy<0?'salto':'caduta')
+    :punto?((s.verso>0)==(palla.x>=480)?'esulta':'triste')
+    :s.passo?'corsa'+((s.passo/TAU*6|0)%6):t%170<8?'ammicca':'fermo';
+  s.sprite||={};
+  const img=s.sprite[n]||=creaSprite(s,n);
+  ctx.save();ctx.translate(s.x,s.y);ctx.scale(s.verso,n=='fermo'?1+Math.sin(t*.07)*.015:1);
+  ctx.drawImage(img,-110,-170,190,180);ctx.restore();
+}
+
+/* ---------- stato ---------- */
+const LIV=[{v:4.6,err:60,rit:16,salta:.45,schiaccia:.4},{v:5.8,err:32,rit:10,salta:.7,schiaccia:.65},{v:7,err:14,rit:5,salta:.9,schiaccia:.85}];
+const nuovo=(x,verso,col)=>({x,casa:x,y:TERRA,vy:0,verso,col,passo:0,colpo:0,usato:false,urto:0,mira:0});
+let io=nuovo(230,1,['#cf7c48','#f5e1c3','#a35a34']),pc=nuovo(730,-1,['#9a9a9c','#eeeae2','#6c6c73']);
+let palla,punti=[0,0],liv=LIV[1],attivo=false,pausa=0,t=0,scia=[],pezzi=[],scossa=0,avviso='',avvisoT=0,tocchi=0;
+let ai={x:730,visto:-1,err:0,salta:false,schiaccia:false,timer:0};
+
+function lancio(){
+  palla={x:W/2,y:190,vx:rnd(2,5)*(Math.random()<.5?-1:1),vy:-rnd(3,6),a:0,calda:false};
+  scia=[];tocchi++;pausa=45;
+  [io,pc].forEach(s=>{s.x=s.casa;s.y=TERRA;s.vy=0;s.colpo=0;});
+}
+function salta(s){
+  if(!attivo)return;
+  if(s.y>=TERRA){s.vy=-F.salto;s.y-=1;s.usato=false;}
+  else if(finestra(s)){s.colpo=14;s.usato=true;}
+}
+const finestra=s=>s.y<TERRA-30&&Math.abs(s.vy)<F.fin&&!s.usato;
+
+/* ---------- fisica ---------- */
+function volo(p){
+  p.vy+=F.G;p.x+=p.vx;p.y+=p.vy;
+  if(p.x<R){p.x=R;p.vx=Math.abs(p.vx)*F.muro;}
+  if(p.x>W-R){p.x=W-R;p.vx=-Math.abs(p.vx)*F.muro;}
+  if(p.y<R){p.y=R;p.vy=Math.abs(p.vy)*.9;}
+  const dx=p.x-480,dy=p.y-Math.max(RETE,p.y),dyy=p.y<RETE?p.y-RETE:dy,d=Math.hypot(dx,dyy);
+  if(d<R+6){
+    const nx=d?dx/d:-Math.sign(p.vx)||1,ny=d?dyy/d:0,k=p.vx*nx+p.vy*ny;
+    p.x=480+nx*(R+6);if(p.y<RETE)p.y=RETE+ny*(R+6);
+    if(k<0){p.vx-=F.rete*k*nx;p.vy-=F.rete*k*ny;}
+  }
+}
+function scoppio(x,y){
+  for(let i=0;i<22;i++){const a=rnd(0,TAU),v=rnd(2,8);pezzi.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,v:30,c:['#f2b62f','#e56b3c','#86a35c','#fff3c4'][i%4]});}
+}
+function contatto(s){
+  if(s.colpo>0){
+    if(Math.hypot(palla.x-(s.x+s.verso*14),palla.y-(s.y-85))<F.reach){
+      const m=clamp(s.mira,-1,1),th=.17+m*(m>0?.95:.6),sp=F.smash,vx=s.verso*sp*Math.cos(th),tr=Math.max(4,(480-palla.x)/vx);
+      let vy=sp*Math.sin(th);
+      if((480-palla.x)*s.verso>0){const vc=(RETE-R-14-palla.y-.5*F.G*tr*tr)/tr;if(vy>vc)vy+=(vc-vy)*F.aiuto;}
+      palla.vx=vx;palla.vy=vy;palla.calda=true;
+      s.colpo=0;s.urto=14;tocchi++;scossa=12;avviso='Schiacciata!';avvisoT=45;scoppio(palla.x,palla.y);
+      return;
+    }
+  }
+  if(s.urto>0)return;
+  for(const [ox,oy,r] of [[8,-80,33],[0,-36,29]]){
+    const dx=palla.x-(s.x+ox*s.verso),dy=palla.y-(s.y+oy),d=Math.hypot(dx,dy)||1;
+    if(d<r+R){
+      const nx=dx/d,ny=dy/d;
+      palla.x+=nx*(r+R-d);palla.y+=ny*(r+R-d);
+      palla.vx=clamp(nx*F.testaX+s.verso*1.2,-F.vmax,F.vmax);
+      palla.vy=ny<.3?Math.min(-F.testaY,ny*11+Math.min(0,s.vy)*.4):ny*8;
+      palla.calda=false;s.urto=10;tocchi++;
+      return;
+    }
+  }
+}
+
+/* ---------- avversario ---------- */
+function pensa(){
+  if(ai.visto!==tocchi){
+    ai.visto=tocchi;ai.timer=liv.rit;
+    ai.err=rnd(-liv.err,liv.err)+(Math.random()<liv.err/500?rnd(70,120)*(Math.random()<.5?-1:1):0);
+    ai.salta=Math.random()<liv.salta;ai.schiaccia=Math.random()<liv.schiaccia;pc.mira=rnd(-.3,1);
+  }
+  if(ai.timer>0)ai.timer--;
+  else{
+    const p={...palla};let i=0;
+    while(i++<240&&!(p.y>TERRA-105&&p.vy>0))volo(p);
+    ai.x=p.x>480?p.x+22+ai.err:pc.casa;
+  }
+  if(pc.y>=TERRA&&ai.salta&&palla.x>500){
+    const p={...palla};for(let i=0;i<20;i++)volo(p);
+    if(p.x>495&&Math.abs(p.x-pc.x+15)<65&&p.y>150&&p.y<310)salta(pc);
+  }
+  if(ai.schiaccia&&finestra(pc)&&Math.hypot(palla.x-pc.x+14,palla.y-pc.y+85)<105)salta(pc);
+  const d=ai.x-pc.x;
+  return Math.abs(d)<liv.v*F.cpu?0:Math.sign(d);
+}
+
+/* ---------- ciclo ---------- */
+const tasti={},dita=new Map();
+function muovi(s,dir,v){
+  s.x=clamp(s.x+dir*v,s===io?40:525,s===io?435:920);
+  if(dir)s.passo+=.3;else s.passo=0;
+  if(s.y<TERRA){s.vy+=F.GS;s.y+=s.vy;if(s.y>=TERRA){s.y=TERRA;s.vy=0;s.colpo=0;}}
+  if(s.colpo>0)s.colpo--;
+  if(s.urto>0)s.urto--;
+}
+function passo(){
+  t++;
+  let dir=(tasti.ArrowRight?1:0)-(tasti.ArrowLeft?1:0);
+  if(Math.abs(st.x)>.3)dir=Math.sign(st.x);
+  io.mira=io.mira*.6+(tasti.ArrowDown?1:tasti.ArrowUp?-1:st.y)*.4;
+  muovi(io,dir,F.vel);
+  muovi(pc,pensa(),liv.v*F.cpu);
+  pezzi.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.v--;});pezzi=pezzi.filter(p=>p.v>0);
+  if(scossa>0)scossa--;
+  if(avvisoT>0)avvisoT--;
+  if(pausa>0){if(--pausa==0&&palla.y>TERRA-R-1)lancio();return;}
+  volo(palla);contatto(io);contatto(pc);
+  palla.vx=clamp(palla.vx,-F.vmax,F.vmax);palla.vy=clamp(palla.vy,-F.vmax,F.vmax);
+  palla.a+=palla.vx*.035;
+  scia.push({x:palla.x,y:palla.y,c:palla.calda});if(scia.length>16)scia.shift();
+  if(palla.y>TERRA-R){
+    palla.y=TERRA-R;
+    const chi=palla.x<480?1:0;punti[chi]++;scoppio(palla.x,TERRA);
+    avviso=chi?'Punto al grigio':'Punto per te!';avvisoT=70;pausa=75;
+    if(punti[chi]>=11){
+      attivo=false;
+      document.getElementById('titolo').textContent=chi?'Vince lo scoiattolo grigio':'Hai vinto!';
+      document.getElementById('testo').textContent=punti[0]+' a '+punti[1]+'. Scegli la difficoltà per la rivincita.';
+      menu.style.display='flex';
+    }
+  }
+}
+function scritta(testo,x,y,dim,col){
+  ctx.font=dim+"px 'Patrick Hand',cursive";ctx.textAlign='center';
+  ctx.lineWidth=6;ctx.strokeStyle='#fbf6e9';ctx.strokeText(testo,x,y);ctx.fillStyle=col;ctx.fillText(testo,x,y);
+}
+function disegna(){
+  ctx.setTransform(scala,0,0,scala,0,0);
+  if(scossa)ctx.translate(rnd(-scossa,scossa)*.4,rnd(-scossa,scossa)*.4);
+  ctx.drawImage(sfondo,0,0);
+  [io,pc,palla].forEach(o=>{const k=clamp(1-(TERRA-o.y)/500,.3,1);ctx.fillStyle='rgba(80,60,40,.18)';ctx.beginPath();ctx.ellipse(o.x,TERRA+3,34*k,7*k,0,0,TAU);ctx.fill();});
+  for(let i=1;i<scia.length;i++){
+    const a=scia[i-1],c=scia[i];if(!c.c)continue;
+    const k=i/scia.length;
+    linea(ctx,[a.x,a.y,c.x,c.y],`rgba(232,104,48,${k*.65})`,36*k);
+    linea(ctx,[a.x,a.y,c.x,c.y],`rgba(255,220,100,${k})`,16*k);
+    linea(ctx,[a.x,a.y-20*k,c.x,c.y-20*k],'rgba(90,60,40,.5)');
+    linea(ctx,[a.x,a.y+20*k,c.x,c.y+20*k],'rgba(90,60,40,.5)');
+  }
+  scoiattolo(io);scoiattolo(pc);
+  ctx.save();ctx.translate(palla.x,palla.y);ctx.rotate(palla.a);ctx.drawImage(noce,-32,-32);ctx.restore();
+  pezzi.forEach(p=>ovale(ctx,p.x,p.y,5,3,p.c,p.v*.3));
+  if(finestra(io)){ctx.setLineDash([7,7]);ctx.lineWidth=3;ctx.strokeStyle='#e8a317';ctx.beginPath();ctx.arc(io.x+14,io.y-85,62,0,TAU);ctx.stroke();ctx.setLineDash([]);}
+  if(finestra(io)||io.colpo>0){const m=clamp(io.mira,-1,1),th=.17+m*(m>0?.95:.6),x=io.x+14,y=io.y-85;ctx.strokeStyle='#e8a317';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+Math.cos(th)*72,y+Math.sin(th)*72);ctx.lineTo(x+Math.cos(th)*118,y+Math.sin(th)*118);ctx.stroke();}
+  scritta(punti[0],400,62,56,'#a35a34');scritta(punti[1],560,62,56,'#5c5c66');
+  if(avvisoT)scritta(avviso,480,150,48,'#c2552c');
+  const f=finestra(io);
+  salto.classList.toggle('pronto',f);
+  salto.textContent=f?'Schiaccia!':'Salta';
+}
+let prima=0,resto=0;
+function ciclo(ora){
+  resto+=Math.min(100,ora-prima);prima=ora;
+  while(resto>=1000/60){if(attivo&&!fermo)passo();resto-=1000/60;}
+  disegna();requestAnimationFrame(ciclo);
+}
+function inizia(l){
+  liv=LIV[l];punti=[0,0];pezzi=[];avvisoT=0;attivo=true;menu.style.display='none';lancio();
+}
+menu.querySelectorAll('button').forEach(x=>x.onclick=()=>{x.blur();inizia(+x.dataset.l);});
+salto.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();salta(io);});
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(attivo)salta(io);else inizia(LIV.indexOf(liv));}}
+  if(e.code.startsWith('Arrow')){e.preventDefault();tasti[e.code]=true;}
+});
+addEventListener('keyup',e=>{tasti[e.code]=false;});
+addEventListener('blur',()=>{for(const k in tasti)tasti[k]=false;dita.clear();});
+addEventListener('contextmenu',e=>e.preventDefault());
+/* joystick: x = movimento, y = direzione della schiacciata (giù = ripida, su = lunga) */
+const st={x:0,y:0},joy=document.getElementById('joy'),man=joy.querySelector('i');let fermo=false;
+function leggi(e){
+  const r=joy.getBoundingClientRect(),m=r.width/2-8;
+  let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+  const d=Math.hypot(dx,dy);if(d>m){dx*=m/d;dy*=m/d;}
+  const v=dy/m;st.x=dx/m;st.y=Math.abs(v)>.2?(v-Math.sign(v)*.2)/.8:0;
+  man.style.transform=`translate(${dx}px,${dy}px)`;
+}
+joy.addEventListener('pointerdown',e=>{e.preventDefault();joy.setPointerCapture(e.pointerId);joy.p=e.pointerId;leggi(e);});
+joy.addEventListener('pointermove',e=>{if(joy.p===e.pointerId)leggi(e);});
+['pointerup','pointercancel'].forEach(k=>joy.addEventListener(k,e=>{if(joy.p===e.pointerId){joy.p=null;st.x=st.y=0;man.style.transform='';}}));
+/* pannello di taratura: [chiave, nome, passo, min, max] */
+const TAR=[['G','Gravità noce',.01,.05,.8],['GS','Gravità scoiattoli',.05,.2,1.5],['salto','Impulso salto',.5,8,20],['vel','Velocità scoiattolo',.2,2,12],['cpu','Velocità CPU (×)',.1,.3,2],['vmax','Velocità max noce',.5,8,25],['testaX','Rimbalzo testa (orizz.)',.5,2,16],['testaY','Rimbalzo testa (vert. min)',.5,4,16],['smash','Potenza schiacciata',.5,8,22],['aiuto','Aiuto rete schiacciata',.1,0,1],['fin','Finestra schiacciata',.2,1,10],['reach','Raggio schiacciata',5,50,160],['rete','Rimbalzo rete',.05,.8,2.5],['muro','Rimbalzo muri',.02,.5,1.1]];
+const pan=document.getElementById('tar'),ingr=document.getElementById('ingr');
+function aggiorna(){TAR.forEach(([k])=>document.getElementById('v'+k).textContent=+F[k].toFixed(2));document.getElementById('tj').value=JSON.stringify(F);}
+pan.innerHTML='<div class="r"><button id="tp">Pausa</button><button id="tr">Ripristina</button><button id="tc">Chiudi</button></div>'+TAR.map(([k,n])=>`<div class="r"><span>${n}</span><button data-k="${k}" data-d="-1">−</button><b id="v${k}"></b><button data-k="${k}" data-d="1">+</button></div>`).join('')+'<textarea readonly id="tj"></textarea>';
+aggiorna();
+pan.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k){const q=TAR.find(x=>x[0]==b.dataset.k);F[q[0]]=clamp(Math.round((F[q[0]]+b.dataset.d*q[2])*1000)/1000,q[3],q[4]);}
+  else if(b.id=='tp'){fermo=!fermo;b.textContent=fermo?'Riprendi':'Pausa';}
+  else if(b.id=='tr')Object.assign(F,F0);
+  else if(b.id=='tc')ingr.click();
+  aggiorna();try{localStorage.setItem('sn_fisica',JSON.stringify(F));}catch(x){}
+});
+ingr.onclick=()=>{const o=pan.style.display=='block';pan.style.display=o?'none':'block';if(o){fermo=false;document.getElementById('tp').textContent='Pausa';}};
+lancio();requestAnimationFrame(ciclo);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
