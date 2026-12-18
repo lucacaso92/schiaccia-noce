@@ -35,3 +35,8 @@ In Android Studio:
 4. Sostituisci le icone predefinite: tasto destro su `app` → New → Image Asset.
 
 Per il Play Store serve un account sviluppatore Google Play e il formato AAB. Gli account personali nuovi richiedono un test chiuso con almeno 12 tester per 14 giorni prima della pubblicazione.
+
+## Aggiornare il gioco su GitHub
+1. Nel repository, apri la cartella e usa *Add file → Upload files*: carica tutti i file di questo pacchetto sostituendo quelli esistenti (anche `sw.js`).
+2. Attendi un minuto che GitHub Pages pubblichi la nuova versione.
+3. Sul telefono apri il gioco e chiudilo completamente due volte: la nuova versione si scarica da sola. Se vedi ancora quella vecchia, cancella i dati del sito dalle impostazioni di Chrome o reinstalla l'app.
