@@ -67,7 +67,13 @@ body.mancini #salto{right:auto;left:calc(4px + env(safe-area-inset-left,0px))}
 #ttesto{flex:1}#tdots{letter-spacing:2px;font-size:14px;opacity:.7;white-space:nowrap}
 #tskip{font-size:14px;padding:4px 10px;white-space:nowrap}
 #mano{display:none;position:fixed;z-index:7;font-size:44px;pointer-events:none}
-.m-muovi{animation:mMuovi 1.6s ease-in-out infinite}.m-tocca{animation:mTocca 1.2s ease-in-out infinite}.m-su{animation:mSu 1.8s ease-in-out infinite}.m-giu{animation:mGiu 1.8s ease-in-out infinite}
+.m-muovi{animation:mMuovi 2.3s ease-in-out infinite}.m-tocca{animation:mTocca 1.7s ease-in-out infinite}.m-su{animation:mSu 2.6s ease-in-out infinite}.m-giu{animation:mGiu 2.6s ease-in-out infinite}
+#rg{position:absolute;left:50%;top:8px;width:78px;height:78px;margin:-39px 0 0 -39px;border-radius:50%;opacity:0;pointer-events:none;background:repeating-conic-gradient(#e8a317 0 6deg,transparent 6deg 24deg);-webkit-mask:radial-gradient(circle,transparent 38%,#000 40%,#000 66%,transparent 68%);mask:radial-gradient(circle,transparent 38%,#000 40%,#000 66%,transparent 68%)}
+.m-muovi #rg{animation:rMuovi 2.3s ease-out infinite}.m-tocca #rg{animation:rTocca 1.7s ease-out infinite}.m-su #rg,.m-giu #rg{animation:rDrag 2.6s ease-out infinite}
+@keyframes rMuovi{0%{opacity:1;scale:.6}12%{opacity:1;scale:1}30%,100%{opacity:0;scale:1.3}}
+@keyframes rTocca{0%,25%{opacity:0;scale:.6}40%{opacity:1;scale:1}60%,100%{opacity:0;scale:1.3}}
+@keyframes rDrag{0%{opacity:1;scale:.6}8%{opacity:1;scale:1}18%{opacity:0;scale:1.3}80%{opacity:0;scale:.6}86%{opacity:1;scale:1}100%{opacity:0;scale:1.3}}
+#menu.opaco{background:var(--carta)}
 @keyframes mMuovi{0%,100%{transform:translate(-50px,0)}50%{transform:translate(50px,0)}}
 @keyframes mTocca{0%,100%{transform:scale(1)}40%{transform:scale(.8)}}
 @keyframes mSu{0%,15%{transform:translateY(0)}60%,80%{transform:translateY(-60px)}100%{transform:translateY(0)}}
@@ -86,7 +92,7 @@ body.mancini #salto{right:auto;left:calc(4px + env(safe-area-inset-left,0px))}
 <button id="audio" aria-label="Suoni">🔊</button>
 <button id="pausa" aria-label="Pausa">⏸</button>
 <i class="tocco" id="fm"></i><i class="tocco" id="fp"></i><i class="tocco" id="fa"></i>
-<div id="tcart"><span id="ttesto"></span><span id="tdots"></span><button id="tskip"></button></div><div id="mano">👆</div>
+<div id="tcart"><span id="ttesto"></span><span id="tdots"></span><button id="tskip"></button></div><div id="mano"><span id="dito">👆</span><i id="rg"></i></div>
 <div id="tar"></div>
 <div id="menu"></div>
 <div id="ep"><canvas id="epc"></canvas><div id="epb"><button id="combatti" class="pri">Combatti!</button><button id="epm">Menu</button></div></div>
@@ -388,7 +394,7 @@ function contatto(s){
     if(Math.hypot(palla.x-(s.x+s.verso*14),palla.y-(s.y-85))<F.reach){
       const th=angolo(s===io?s.mirab:s.mira),sp=F.smash,vx=s.verso*sp*Math.cos(th),tr=Math.max(4,(480-palla.x)/vx);
       let vy=sp*Math.sin(th);
-      if((480-palla.x)*s.verso>0){const vc=(RETE-R-14-palla.y-.5*F.G*tr*tr)/tr;if(vy>vc)vy+=(vc-vy)*F.aiuto;}
+      if((480-palla.x)*s.verso>0){const vc=(RETE-R-14-palla.y-.5*F.G*tr*tr)/tr;if(vy>vc)vy+=(vc-vy)*(tut?1:F.aiuto);}
       palla.vx=vx;palla.vy=vy;palla.calda=true;
       s.colpo=0;s.urto=14;tocchi++;scossa=12;if(s===io)vibra(35);suono('schiaccia');if(s===io)tutEv('schiaccia');avviso='Schiacciata!';avvisoT=45;scoppio(palla.x,palla.y);
       return;
@@ -487,21 +493,21 @@ function passo(){
     else io.coda--;
   }
   muovi(io,dir,F.vel);
-  muovi(pc,tut?0:pensa(),liv.v*F.cpu);
+  muovi(pc,(tut&&tut.k<6)?0:pensa(),liv.v*F.cpu);
   pezzi.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.v--;});pezzi=pezzi.filter(p=>p.v>0);
   if(scossa>0)scossa--;if(onda[0]>0)onda[0]--;if(onda[1]>0)onda[1]--;
   if(avvisoT>0)avvisoT--;
   if(ripresa>0){ripresa--;return;}
-  if(pausa>0){if(--pausa==0){if(palla.y>TERRA-R-1)lancio();else suono('serve');}return;}
+  if(pausa>0){if(--pausa==0){if(tut&&tut.fine){tutFine();return;}if(palla.y>TERRA-R-1)lancio();else suono('serve');}return;}
   if(tut)tutPre();volo(palla);if(palla.x===R)onda[0]=14;if(palla.x===W-R)onda[1]=14;contatto(io);contatto(pc);
   palla.vx=clamp(palla.vx,-F.vmax,F.vmax);palla.vy=clamp(palla.vy,-F.vmax,F.vmax);
   palla.a+=palla.vx*.035;
   scia.push({x:palla.x,y:palla.y,c:palla.calda});if(scia.length>16)scia.shift();
-  if(palla.y>TERRA-R&&!tut){
+  if(palla.y>TERRA-R&&(!tut||tut.k==6)){
     palla.y=TERRA-R;
     const chi=palla.x<480?1:0;punti[chi]++;scoppio(palla.x,TERRA);
     avviso=chi?'Punto alla CPU':'Punto per te!';avvisoT=70;pausa=75;suono(chi?'puntoCpu':'punto');
-    puntoFatto(chi);if(punti[chi]>=11){attivo=false;finePartita(chi);}else if(storia){sto.p=[...punti];salvaStoria();}
+    if(tut)tutPunto(chi);else{puntoFatto(chi);if(punti[chi]>=11){attivo=false;finePartita(chi);}else if(storia){sto.p=[...punti];salvaStoria();}}
   }
 }
 function scritta(testo,x,y,dim,col){
@@ -528,7 +534,7 @@ function disegna(){
   pezzi.forEach(p=>ovale(ctx,p.x,p.y,5,3,p.c,p.v*.3));
   if(finestra(io)){ctx.setLineDash([7,7]);ctx.lineWidth=3;ctx.strokeStyle='#e8a317';ctx.beginPath();ctx.arc(io.x+14,io.y-85,62,0,TAU);ctx.stroke();ctx.setLineDash([]);}
   if((io.tenuto&&io.y<TERRA)||io.coda>0||io.colpo>0){const th=angolo(io.tenuto?io.mira:io.mirab),x=io.x+14,y=io.y-85;ctx.strokeStyle='#e8a317';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+Math.cos(th)*72,y+Math.sin(th)*72);ctx.lineTo(x+Math.cos(th)*118,y+Math.sin(th)*118);ctx.stroke();}
-  if(!tut){scritta(punti[0],400,62,56,COL[SC.io][0][2]);scritta(punti[1],560,62,56,COL[SC.pc][1][2]);}
+  if(!tut||tut.k==6){scritta(punti[0],400,62,56,COL[SC.io][0][2]);scritta(punti[1],560,62,56,COL[SC.pc][1][2]);}
   if(avvisoT)scritta(avviso,480,150,48,'#c2552c');
   if(ripresa>0)scritta(Math.ceil(ripresa/16),480,270,100,'#fff6d6');
   const f=finestra(io);
@@ -646,7 +652,7 @@ addEventListener('pagehide',salvaStat);addEventListener('visibilitychange',()=>{
 const STORIA_TIPI=[5,1,7,6,4,2,3],STORIA_CAMPI=[0,1,2,0,1,2,3],STORIA_LIV=[0,.5,1,1.5,2,2.5,3],NOMI_SFIDA=['Facile','Facile+','Media','Media+','Difficile','Difficile+','Hardcore'];
 const ep=document.getElementById('ep'),epc=document.getElementById('epc'),menuEl=menu;
 const livello=x=>{const a=Math.floor(x),b=Math.min(3,a+1),f=x-a,o={};for(const k in LIV[0])o[k]=LIV[a][k]+(LIV[b][k]-LIV[a][k])*f;return o;};
-function schermo(html){menu.innerHTML=html;menu.style.display='flex';ep.style.display='none';}
+function schermo(html,op){scossa=0;menu.classList.toggle('opaco',!!op);menu.innerHTML=html;menu.style.display='flex';ep.style.display='none';}
 function home(){
   if(tut){tut=null;Object.assign(SC,PREF);applica('campo');}tutUI(false);
   attivo=false;fermo=false;fermoP=false;ripresa=0;lib.mv=lib.az=null;st.x=0;
@@ -661,6 +667,8 @@ function azione(a,l){
   else if(a=='continua'){PREF={...SC};scontro(true);}
   else if(a=='avanti'||a=='riprova')scontro();
   else if(a=='tut_si'||a=='come')avviaTut();
+  else if(a=='tut_pt')tutPratica();
+  else if(a=='tut_skip')tutSalta();
   else if(a=='tut_no'){salva('sn_tut',1);azione(pendente[0],pendente[1]);}
   else if(a=='rapida')schermoRapida();
   else if(a=='sel'){const [k,d]=l.split(':'),n=k=='campo'?TEMI.length:ANI.length;SC[k]=(SC[k]+(+d)+n)%n;applica(k);salva('sn_scelte',SC);schermoRapida();}
@@ -924,7 +932,9 @@ const TXT={it:{
   t_p0:'Quasi! Per la schiacciata dritta non trascinare.',
   t_p1:"Quasi! Per la schiacciata in alto trascina verso l'alto.",
   t_p2:'Quasi! Per la schiacciata in basso trascina verso il basso.',
-  t_bene:'Bene!',t_fine:'Tutorial completato!',t_regole:'Fai cadere la noce nel campo avversario. Vince chi arriva a 11 punti.',
+  t_pt:'Punti di prova: {n}/3. Fai cadere la noce nel campo avversario.',
+  t_bene:'Bene!',t_fine:'Tutorial completato!',t_pronto:'Sei pronto: scegli come giocare.',
+  r_t:'Come si fa punto',r_p:'Fai cadere la noce nel campo avversario per segnare. La partita si vince arrivando a 11 punti. Ora prova: giocherai 3 punti contro la CPU (livello facile).',r_b:'Prova 3 punti',
   o_t:'Vuoi imparare in un minuto?',o_p:'Un breve tutorial ti insegna a muoverti, saltare e schiacciare.',o_si:'Sì, mostrami',o_no:'No, grazie',
   tut_salta:'Salta tutorial',b_storia:'Modalità storia',b_rapida:'Partita rapida',b_menu:'Menu',b_come:'Come si gioca'
 },en:{
@@ -937,7 +947,9 @@ const TXT={it:{
   t_p0:"Almost! For the straight smash, don't drag.",
   t_p1:'Almost! For the upward smash, drag up.',
   t_p2:'Almost! For the downward smash, drag down.',
-  t_bene:'Nice!',t_fine:'Tutorial complete!',t_regole:"Make the nut land on your opponent's side. First to 11 points wins.",
+  t_pt:"Practice points: {n}/3. Make the nut land on your opponent's court.",
+  t_bene:'Nice!',t_fine:'Tutorial complete!',t_pronto:"You're ready: choose how to play.",
+  r_t:'How to score',r_p:"Make the nut land on your opponent's court to score. The first to reach 11 points wins the match. Now try it: you'll play 3 points against the CPU (easy level).",r_b:'Play 3 points',
   o_t:'Want to learn in one minute?',o_p:'A short tutorial teaches you to move, jump and smash.',o_si:'Yes, show me',o_no:'No, thanks',
   tut_salta:'Skip tutorial',b_storia:'Story mode',b_rapida:'Quick match',b_menu:'Menu',b_come:'How to play'
 }};
@@ -960,7 +972,7 @@ function tutUI(on){
 }
 function posizionaMano(k){
   const m=el('mano');
-  if(k==2||!touch()){m.style.display='none';return;}
+  if(k==2||k>=6||!touch()){m.style.display='none';return;}
   const mov=k==0,libero=S.ctrl=='libero';let x,y=innerHeight*.66;
   if(libero)x=innerWidth*((mov!=S.mancini)?.25:.75);
   else{const r=el(mov?'joy':'salto').getBoundingClientRect();x=r.left+r.width/2;y=r.top+r.height/2;}
@@ -968,57 +980,74 @@ function posizionaMano(k){
 }
 function aggiornaBanner(){
   const k=tut.k;
-  el('ttesto').textContent=trc(['t_m','t_s','t_h','t_a0','t_a1','t_a2'][k]);
-  el('tdots').textContent='●'.repeat(k+1)+'○'.repeat(5-k);posizionaMano(k);
+  el('ttesto').textContent=k==6?tr('t_pt').replace('{n}',tut.pt):trc(['t_m','t_s','t_h','t_a0','t_a1','t_a2'][k]);
+  el('tdots').textContent='●'.repeat(k+1)+'○'.repeat(6-k);posizionaMano(k);
 }
 function tutNota(txt){el('ttesto').textContent=txt;setTimeout(()=>{if(tut)aggiornaBanner();},1800);}
 function offertaTut(){
   schermo(`<h1>${tr('o_t')}</h1><p>${tr('o_p')}</p><div class="mb"><button class="pri" data-a="tut_si">${tr('o_si')}</button><button data-a="tut_no">${tr('o_no')}</button></div>`);
 }
-function avviaTut(){
-  PREF={...SC};Object.assign(SC,{campo:0,io:0,pc:5});applica('campo');
+function tutReset(){
   lib.mv=lib.az=null;st.x=0;pausa=0;ripresa=0;fermo=false;fermoP=false;punti=[0,0];pezzi=[];scia=[];avvisoT=0;
   [io,pc].forEach(q=>{q.x=q.casa;q.y=TERRA;q.vy=0;q.colpo=0;q.urto=0;q.tenuto=false;q.coda=0;q.usato=false;});
-  tut={k:0,n:0,fl:[false,false],fluttua:false,att:0,nascosta:true,bx:300,by:165};
+}
+function avviaTut(){
+  PREF={...SC};Object.assign(SC,{campo:0,io:0,pc:5});applica('campo');tutReset();
+  tut={k:0,n:0,pt:0,fine:false,fl:[false,false],fluttua:false,att:0,nascosta:true,bx:380,by:165};
   attivo=true;menu.style.display='none';ep.style.display='none';tutUI(true);tutInizia(0);
 }
 function tutInizia(k){
-  const T=tut;T.k=k;T.n=0;T.fl=[false,false];T.fluttua=false;T.att=k>=2?40:0;
+  const T=tut;T.k=k;T.n=0;T.fl=[false,false];T.fluttua=false;if(k==2)T.att=40;
   if(k==0)aggiornaBanner();
   else{el('ttesto').textContent=tr('t_bene');setTimeout(()=>{if(tut&&tut.k==k)aggiornaBanner();},900);}
 }
-function tutAvanti(){suono('ok');if(tut.k>=5)tutFine();else tutInizia(tut.k+1);}
+function tutAvanti(){suono('ok');if(tut.k>=5)tutRegole();else tutInizia(tut.k+1);}
+function tutRegole(){   // spiegazione delle regole, poi 3 punti di prova
+  attivo=false;tutUI(false);tut.k=6;tut.nascosta=true;
+  schermo(`<h1>${tr('r_t')}</h1><p>${tr('r_p')}</p><div class="mb"><button class="pri" data-a="tut_pt">${tr('r_b')}</button><button data-a="tut_skip">${tr('tut_salta')}</button></div>`);
+}
+function tutPratica(){
+  const T=tut;tutReset();T.k=6;T.pt=0;T.fine=false;T.nascosta=false;T.fluttua=false;T.att=0;
+  liv=LIV[0];ai.forma=rnd(.4,.8);ai.ph=rnd(0,6);
+  attivo=true;menu.style.display='none';tutUI(true);aggiornaBanner();lancio();
+}
+function tutPunto(chi){
+  const T=tut;T.pt++;
+  if(T.pt>=3){T.fine=true;pausa=180;el('ttesto').textContent=tr('t_bene');}   // 3 secondi per vedere l'esultanza
+  else aggiornaBanner();
+}
 function tutPalla(m){
   const T=tut;T.nascosta=false;palla.vx=palla.vy=0;palla.calda=false;scia=[];
-  if(m=='cade'){palla.x=clamp(io.x+rnd(-40,90),90,420);palla.y=60;palla.vx=rnd(-.4,.4);T.fluttua=false;}
-  else{T.bx=clamp(io.x+35,110,415);T.by=165;palla.x=T.bx;palla.y=T.by;T.fluttua=true;}
+  if(m=='serve'){palla.x=W/2;palla.y=190;palla.vx=-rnd(1.8,5.5);palla.vy=-rnd(3,6.5);T.fluttua=false;suono('serve');}   // come l'inizio del punto
+  else{T.bx=clamp(io.x+35,360,410);T.by=165;palla.x=T.bx;palla.y=T.by;T.fluttua=true;}
 }
 function tutPre(){
   const T=tut;
+  if(T.k==6)return;
   if(T.k==0){
     T.fl[0]=T.fl[0]||Math.abs(io.x-110)<28;T.fl[1]=T.fl[1]||Math.abs(io.x-400)<28;
     if(T.fl[0]&&T.fl[1]){tutAvanti();return;}
   }
   if(T.k<2||T.att>0){   // noce parcheggiata fuori schermo
     T.nascosta=true;palla.x=480;palla.y=-300;palla.vx=palla.vy=0;
-    if(T.att>0&&--T.att==0)tutPalla(T.k==2?'cade':'fermo');
+    if(T.att>0&&--T.att==0)tutPalla(T.k==2?'serve':'fermo');
     return;
   }
   if(T.fluttua){palla.x=T.bx;palla.y=T.by+Math.sin(t*.05)*4;palla.vx=palla.vy=0;}
-  else if(palla.y>TERRA-R-1||palla.x<-30||palla.x>W+30)T.att=40;   // noce caduta: ne arriva un'altra
+  else if(palla.y>TERRA-R-1||palla.x<-30||palla.x>W+30){T.att=40;T.nascosta=true;}   // noce finita: ne arriva un'altra
 }
 function tutEv(n){
   const T=tut;if(!T)return;
   if(n=='salto'&&T.k==1){if(++T.n>=2)tutAvanti();}
   else if(n=='testa'&&T.k==2){if(++T.n>=3)tutAvanti();}
-  else if(n=='schiaccia'&&T.k>=3){
-    const m=io.mirab,tipo=Math.abs(m)<.05?0:m<-.35?1:m>.35?2:-1;T.fluttua=false;
-    if(tipo===T.k-3)tutAvanti();else{T.att=50;tutNota(tr('t_p'+(T.k-3)));}
+  else if(n=='schiaccia'&&T.k>=3&&T.k<=5){
+    const m=io.mirab,tipo=Math.abs(m)<.05?0:m<-.35?1:m>.35?2:-1;T.fluttua=false;   // la noce vola via secondo il gesto
+    if(tipo===T.k-3)tutAvanti();else tutNota(tr('t_p'+(T.k-3)));
   }
 }
 function tutFine(){
   salva('sn_tut',1);tut=null;attivo=false;tutUI(false);Object.assign(SC,PREF);applica('campo');suono('vittoria');
-  schermo(`<h1>${tr('t_fine')}</h1><p>${tr('t_regole')}</p><div class="mb"><button class="pri" data-a="storia">${tr('b_storia')}</button><button data-a="rapida">${tr('b_rapida')}</button><button data-a="home">${tr('b_menu')}</button></div>`);
+  schermo(`<h1>${tr('t_fine')}</h1><p>${tr('t_pronto')}</p><div class="mb"><button class="pri" data-a="storia">${tr('b_storia')}</button><button data-a="rapida">${tr('b_rapida')}</button><button data-a="home">${tr('b_menu')}</button></div>`,true);
 }
 function tutSalta(){salva('sn_tut',1);home();}
 el('tskip').onclick=tutSalta;
@@ -1028,7 +1057,7 @@ function disegnaTut(){
     ctx.strokeStyle='#5a3a2a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,TERRA);ctx.lineTo(x,TERRA-70);ctx.stroke();
     ctx.fillStyle=tut.fl[i]?'#6aa06a':'#e8b84a';ctx.beginPath();ctx.moveTo(x,TERRA-70);ctx.lineTo(x+(i?-1:1)*34,TERRA-58);ctx.lineTo(x,TERRA-46);ctx.closePath();ctx.fill();ctx.stroke();
   });
-  if(tut.k>=3&&tut.fluttua){ctx.setLineDash([6,6]);ctx.strokeStyle='#e8a317';ctx.lineWidth=3;ctx.beginPath();ctx.arc(palla.x,palla.y,34+Math.sin(t*.1)*3,0,TAU);ctx.stroke();ctx.setLineDash([]);}
+  if(tut.k>=3&&tut.k<=5&&tut.fluttua){ctx.setLineDash([6,6]);ctx.strokeStyle='#e8a317';ctx.lineWidth=3;ctx.beginPath();ctx.arc(palla.x,palla.y,34+Math.sin(t*.1)*3,0,TAU);ctx.stroke();ctx.setLineDash([]);}
 }
 function animali(){[[io,'io',0],[pc,'pc',1]].forEach(([a,k,i])=>{a.tipo=SC[k];a.col=COL[SC[k]][i];a.sprite={};});}
 function applica(k){animali();if(k=='campo'){sfondo=creaSfondo(TEMI[SC.campo]);creaAmb();}}
