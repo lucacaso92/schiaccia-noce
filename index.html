@@ -95,6 +95,11 @@ body.mancini #salto{right:auto;left:calc(4px + env(safe-area-inset-left,0px))}
 #menu .carta .r2 button{font-size:18px;padding:4px 10px;margin:3px 0}
 .carta small{font-size:13px;line-height:1.1;min-height:2.3em}
 #menu button:disabled{opacity:.35}
+#menu:has(.pop){background:rgba(40,30,20,.35);justify-content:center}
+.pop{display:flex;flex-direction:column;align-items:center;width:min(78vw,260px);margin:auto;padding:10px 16px;background:#f6f0df;color:var(--inchiostro);border:2px solid var(--inchiostro);border-radius:18px}
+.pop h2{margin:0 0 4px;font-size:22px}
+#menu .pop button{width:100%;margin:4px 0}
+.pop small{font-size:12px;text-align:center}
 </style>
 </head>
 <body>
@@ -590,7 +595,7 @@ function disegna(){
   if(ripresa>0)scritta(Math.ceil(ripresa/16),480,270,100,'#fff6d6');
   const f=finestra(io);
   salto.classList.toggle('pronto',f);
-  {const pv=attivo&&!fermoP?'':'none';if(pv!==pausaV){pausaV=pv;pausaEl.style.display=pv;}}
+  {const pv=attivo&&!fermoP?'block':'none';if(pv!==pausaV){pausaV=pv;pausaEl.style.display=pv;}}
   const tx=io.tenuto&&io.y<TERRA?'a'+Math.round(angolo(io.mira)*36/Math.PI)*5:f?tL('Schiaccia!','Smash!'):tL('Salta','Jump');
   if(tx!==salto._t){salto._t=tx;salto.innerHTML=tx[0]=='a'?`<span style="display:inline-block;font-size:26px;transform:rotate(${tx.slice(1)}deg)">➤</span>`:tx;}
 }
@@ -980,7 +985,7 @@ function schermoRapida(){
 }
 function pausaMenu(){
   tutUI(false);
-  schermo(`<h1>${tL('In pausa','Paused')}</h1><div class="mb"><button class="pri" data-a="riprendi">${tL('Riprendi','Resume')}</button><button data-a="impostazioni" data-l="pausa">${tL('Impostazioni','Settings')}</button><button data-a="home">${tL('Menu principale','Main menu')}</button></div><p class="ist">${storia?tL('Il punteggio della storia resta salvato.','Your story score stays saved.'):tL('Uscendo, la partita in corso andrà persa.','If you leave, the current match will be lost.')}</p>`);
+  schermo(`<div class="pop"><h2>${tL('In pausa','Paused')}</h2><button class="pri" data-a="riprendi">${tL('Continua','Continue')}</button><button data-a="home">${tL('Abbandona','Quit')}</button><small>${storia?tL('Il punteggio della storia resta salvato.','Your story score stays saved.'):tL('La partita in corso andrà persa.','The current match will be lost.')}</small></div>`);
 }
 function mettiPausa(){
   if(!attivo||fermoP)return;
