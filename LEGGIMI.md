@@ -1,4 +1,4 @@
-# Schiaccia-Noce: versione installabile
+# Nut Volley: versione installabile
 
 ## Cosa c'è nel pacchetto
 - `index.html`: il gioco
@@ -12,7 +12,7 @@ Serve un indirizzo **https**: il gioco non si installa aprendo il file dal telef
 3. Menu ⋮ → **Installa app** (o **Aggiungi a schermata Home**).
 4. L'icona avvia il gioco a schermo intero, in orizzontale, anche offline dopo la prima apertura.
 
-Quando aggiorni il gioco, cambia il numero in `V='schiaccia-noce-v1'` dentro `sw.js`, altrimenti i telefoni restano con la vecchia versione.
+Quando aggiorni il gioco, cambia il numero in `V='nut-volley-v1'` dentro `sw.js`, altrimenti i telefoni restano con la vecchia versione.
 
 ## Via 2: file APK con Capacitor
 Servono Node.js 24 o superiore e Android Studio.
@@ -21,7 +21,7 @@ mkdir schiaccia-app && cd schiaccia-app
 npm init -y
 npm install @capacitor/core @capacitor/android
 npm install -D @capacitor/cli
-npx cap init "Schiaccia-Noce" com.tuonome.schiaccianoce --web-dir www
+npx cap init "Nut Volley" com.tuonome.nutvolley --web-dir www
 mkdir www
 # copia in www: index.html, manifest.webmanifest, patrick-hand.woff2, icons/ (sw.js non serve)
 npx cap add android
